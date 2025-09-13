@@ -10,15 +10,47 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
 #define PADDLE_Y 140.0f
+#define PADDLE_WIDTH 21.0f
+#define BRICK_WIDTH 22.5f
+#define BRICK_HEIGHT 13.5f
 
 static float previous_paddle_position = 87.5f;
 static float paddle_position = 87.5f;
+static Vector2 previous_ball_position = { 87.5f, 130.0f };
+static Vector2 ball_position = { 87.5f, 130.0f };
+static Vector2 ball_direction = { 1.0f, -1.0f };
+static int current_round = 1;
+
+static bool regenerate_bricks_next_tick = true;
 
 static Brick bricks[32];
 
 float paddle_speed = 1.5f;
+float ticks_per_second = 80.0;
 
+void regenerate_bricks(int SPECIAL_CHANCE) {
+   for (int i = 0; i < 32; i++) {
+      BrickType type = BRICK_NORMAL;
+      if (rand() % 100 < SPECIAL_CHANCE) {
+         type = (BrickType) (rand() % BRICK_TYPE_LAST);
+      }
+
+      bricks[i] = create_brick((Vector2) 
+                               {
+                                  4.25f + ((float) (i % 8)) * (BRICK_WIDTH + 1.5f),
+                                  4.25f + ((float) (i / 8)) * (BRICK_HEIGHT + 1.5f)
+                               }, type );
+   }
+}
+
+#define BALL_COLLIDING_WITH_BRICK(brick) ((brick).position.x < ball_position.x && ball_position.x < ((brick).position.x + BRICK_WIDTH) && (brick).position.y < ball_position.y && ball_position.y < ((brick).position.y + BRICK_HEIGHT))
 void tick() {
+   if (regenerate_bricks_next_tick && ball_position.y > 100.0f) {
+      regenerate_bricks(((int) pow(current_round, 2)) / 4);
+      current_round++;
+      regenerate_bricks_next_tick = false;
+   }
+
    /* Movement, with room for linear interpolation */
    previous_paddle_position = paddle_position;
    if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) {
@@ -27,6 +59,49 @@ void tick() {
       paddle_position += paddle_speed;
    }
    paddle_position = Clamp(paddle_position, 0.0f, 178.75f);
+
+   for (int i = 0; i < 32; i++) {
+      if (bricks[i].dead) { continue; }
+
+      if (BALL_COLLIDING_WITH_BRICK(bricks[i])) {
+         ball_position.y -= ball_direction.y;
+         if (!BALL_COLLIDING_WITH_BRICK(bricks[i])) {
+            ball_direction.y *= -1.0f;
+            bricks[i].dead = true;
+         }
+
+         if (BALL_COLLIDING_WITH_BRICK(bricks[i])) {
+            ball_direction.x *= -1.0f;
+            bricks[i].dead = true;
+         }
+         ball_position.y += ball_direction.y;
+      }
+   }
+
+   if (ball_position.x < 0.0f) {
+      ball_direction.x *= -1.0f;
+   }
+   if (ball_position.x > 200.0f) {
+      ball_direction.x *= -1.0f;
+   }
+   if (ball_position.y < 0.0f) {
+      ball_direction.y *= -1.0f;
+   }
+
+   if (ball_position.y > PADDLE_Y && ball_position.y < PADDLE_Y + 3.0f && paddle_position < ball_position.x
+       && ball_position.x < (paddle_position + PADDLE_WIDTH)) {
+      ball_direction.y *= -1.0f;
+      ball_direction.x = (ball_position.x - paddle_position - (PADDLE_WIDTH / 2.0f)) / (PADDLE_WIDTH / 2.25f);
+   }
+
+   if (ball_position.y > 150.0f) {
+      CloseWindow();
+   }
+
+   previous_ball_position.x = ball_position.x;
+   previous_ball_position.y = ball_position.y;
+   ball_position.x += ball_direction.x;
+   ball_position.y += ball_direction.y;
 }
 
 int main(int argc, char *argv[]) {
@@ -49,14 +124,6 @@ int main(int argc, char *argv[]) {
    Texture2D paddle = LoadTextureFromImage(paddle_img);
    UnloadImage(paddle_img);
             
-   for (int i = 0; i < 32; i++) {
-      bricks[i] = create_brick((Vector2) 
-                               {
-                                  4.25f + ((float) (i % 8)) * 24.0f,
-                                  4.25f + ((float) (i / 8)) * 15.0f
-                               }, BRICK_NORMAL );
-   }
-
    float time_since_last_tick = 0.0;
    while (!WindowShouldClose()) {
       screen_width = GetScreenWidth();
@@ -72,9 +139,9 @@ int main(int argc, char *argv[]) {
 
       time_since_last_tick += GetFrameTime();
 
-      while (time_since_last_tick >= (1.0f / 80.0f) && game) {
+      while (time_since_last_tick >= (1.0f / ticks_per_second) && game) {
          tick();
-         time_since_last_tick -= (1.0f / 80.0f);
+         time_since_last_tick = 0.0f;
       }
 
       BeginDrawing();
@@ -82,13 +149,35 @@ int main(int argc, char *argv[]) {
          DrawRectangle(0, 0, screen_width, screen_height, BACKGROUND_COLOR);
          
          if (game) {
+            int dead = 0;
             for (int i = 0; i < 32; i++) {
                if (!bricks[i].dead) {
                   draw_brick(bricks[i], scale);
+               } else {
+                  dead++;
                }
             }
 
-            DrawTextureEx(paddle, (Vector2) { Lerp(previous_paddle_position, paddle_position, GetFrameTime()) * scale, PADDLE_Y * scale }, 0.0f, scale, WHITE);
+            if (dead >= 32) {
+               regenerate_bricks_next_tick = true;
+            }
+
+            float frame_time = GetFrameTime();
+            DrawRectangle(
+                  round(Lerp(
+                        (previous_ball_position.x - 1.0f) * scale,
+                        (ball_position.x - 1.0f) * scale,
+                        frame_time
+                  )), round(Lerp(
+                        (previous_ball_position.y - 1.0f) * scale,
+                        (ball_position.y - 1.0f) * scale,
+                        frame_time
+                  )), scale * 3.0f, scale * 3.0f, WHITE);
+            DrawTextureEx(paddle,
+                  (Vector2) {
+                     Lerp(previous_paddle_position, paddle_position, frame_time)
+                        * scale, PADDLE_Y * scale },
+                  0.0f, scale, WHITE);
          }
       EndDrawing();
    }

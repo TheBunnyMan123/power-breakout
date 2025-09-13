@@ -5,7 +5,8 @@
 #include "raylib.h"
 
 typedef enum {
-   BRICK_NORMAL
+   BRICK_NORMAL,
+   BRICK_TYPE_LAST
 } BrickType;
 
 typedef struct {

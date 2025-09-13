@@ -34,4 +34,5 @@ build.ninja
 # IDE Stuff
 .vscode
 .ccls-cache
+compile_commands.json
 
