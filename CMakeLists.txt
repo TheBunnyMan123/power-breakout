@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.14 FATAL_ERROR)
 project(powerbreakout C)
-add_executable(powerbreakout src/main.c)
+add_executable(powerbreakout src/main.c src/brick.c)
 
 set_property(TARGET powerbreakout PROPERTY C_STANDARD 17)
 set_property(TARGET powerbreakout PROPERTY C_STANDARD_REQUIRED ON)

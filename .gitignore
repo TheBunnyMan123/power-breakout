@@ -33,4 +33,5 @@ build.ninja
 
 # IDE Stuff
 .vscode
+.ccls-cache
 
