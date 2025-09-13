@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.14 FATAL_ERROR)
 project(powerbreakout C)
 add_executable(powerbreakout src/main.c src/brick.c)
 
+include(CMakeOptions.txt)
+
 set_property(TARGET powerbreakout PROPERTY C_STANDARD 17)
 set_property(TARGET powerbreakout PROPERTY C_STANDARD_REQUIRED ON)
 
@@ -11,6 +13,10 @@ include_directories("src")
 
 if(NOT CMAKE_BUILD_TYPE)
    set(CMAKE_BUILD_TYPE "DEBUG")
+endif()
+
+if(DEMO_MODE)
+   add_compile_definitions(DEMO_BUILD)
 endif()
 
 # add dependencies

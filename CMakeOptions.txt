@@ -1,0 +1,2 @@
+option(DEMO_MODE     "Build in demo mode"    ON)
+

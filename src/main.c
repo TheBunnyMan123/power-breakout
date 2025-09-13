@@ -64,6 +64,9 @@ void tick() {
       paddle_position += paddle_speed;
    }
    paddle_position = Clamp(paddle_position, 0.0f, 178.75f);
+   #ifdef DEMO_BUILD
+      paddle_position = ball_position.x - PADDLE_WIDTH / 2.0f;
+   #endif
 
    for (int i = 0; i < 32; i++) {
       if (bricks[i].dead) { continue; }
@@ -102,7 +105,11 @@ void tick() {
    if (ball_position.y > PADDLE_Y && ball_position.y < PADDLE_Y + 3.0f && paddle_position < ball_position.x
        && ball_position.x < (paddle_position + PADDLE_WIDTH)) {
       ball_direction.y *= -1.0f;
-      ball_direction.x = (ball_position.x - paddle_position - (PADDLE_WIDTH / 2.0f)) / (PADDLE_WIDTH / 2.25f);
+      
+      #ifndef DEMO_BUILD
+         ball_direction.x = (ball_position.x - paddle_position - (PADDLE_WIDTH / 2.0f)) / (PADDLE_WIDTH / 2.25f);
+      #endif
+
       PlaySound(wall_hit);
    }
 
@@ -174,7 +181,10 @@ int main(int argc, char *argv[]) {
       BeginDrawing();
          ClearBackground(BLACK);
          DrawRectangleGradientV(0, 0, screen_width, screen_height, BACKGROUND_COLOR_BOTTOM, BACKGROUND_COLOR_TOP);
-         
+         #ifdef DEMO_BUILD
+            DrawText("DEMO BUILD", 5, 5, 5 * scale, WHITE);
+         #endif
+
          if (game) {
             time_since_last_tick += GetFrameTime();
 
