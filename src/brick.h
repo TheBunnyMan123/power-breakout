@@ -17,8 +17,8 @@ typedef struct {
 } Brick;
 
 void draw_brick(Brick brick, float scale);
-void break_brick(Brick brick);
-void load_brick_textures();
+void break_brick(Brick* brick);
+void load_brick_assets();
 Brick create_brick(Vector2 position, BrickType type);
 
 #endif

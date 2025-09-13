@@ -8,11 +8,18 @@
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define BALL_COLLIDING_WITH_BRICK(brick) \
+         (((brick).position.x - 1.0f) < ball_position.x \
+      && ball_position.x < ((brick).position.x + BRICK_WIDTH + 1.0f) \
+      && ((brick).position.y - 1.0f) < ball_position.y \
+      && ball_position.y < ((brick).position.y + BRICK_HEIGHT + 1.0f))
 
 #define PADDLE_Y 140.0f
 #define PADDLE_WIDTH 21.0f
 #define BRICK_WIDTH 22.5f
 #define BRICK_HEIGHT 13.5f
+   
+static Sound wall_hit;
 
 static float previous_paddle_position = 87.5f;
 static float paddle_position = 87.5f;
@@ -20,13 +27,13 @@ static Vector2 previous_ball_position = { 87.5f, 130.0f };
 static Vector2 ball_position = { 87.5f, 130.0f };
 static Vector2 ball_direction = { 1.0f, -1.0f };
 static int current_round = 1;
-
 static bool regenerate_bricks_next_tick = true;
+static bool game = false;
 
 static Brick bricks[32];
 
 float paddle_speed = 1.5f;
-float ticks_per_second = 80.0;
+float ticks_per_second = 80.0f;
 
 void regenerate_bricks(int SPECIAL_CHANCE) {
    for (int i = 0; i < 32; i++) {
@@ -43,7 +50,6 @@ void regenerate_bricks(int SPECIAL_CHANCE) {
    }
 }
 
-#define BALL_COLLIDING_WITH_BRICK(brick) ((brick).position.x < ball_position.x && ball_position.x < ((brick).position.x + BRICK_WIDTH) && (brick).position.y < ball_position.y && ball_position.y < ((brick).position.y + BRICK_HEIGHT))
 void tick() {
    if (regenerate_bricks_next_tick && ball_position.y > 100.0f) {
       regenerate_bricks(((int) pow(current_round, 2)) / 4);
@@ -64,38 +70,55 @@ void tick() {
       if (bricks[i].dead) { continue; }
 
       if (BALL_COLLIDING_WITH_BRICK(bricks[i])) {
+         break_brick(&(bricks[i]));
          ball_position.y -= ball_direction.y;
          if (!BALL_COLLIDING_WITH_BRICK(bricks[i])) {
             ball_direction.y *= -1.0f;
-            bricks[i].dead = true;
          }
 
          if (BALL_COLLIDING_WITH_BRICK(bricks[i])) {
-            ball_direction.x *= -1.0f;
-            bricks[i].dead = true;
+            if (ball_direction.x > 0) {
+               ball_direction.x = -1.0f;
+            } else {
+               ball_direction.x = 1.0f;
+            }
          }
          ball_position.y += ball_direction.y;
       }
    }
 
-   if (ball_position.x < 0.0f) {
-      ball_direction.x *= -1.0f;
+   if (ball_position.x < 1.0f) {
+      PlaySound(wall_hit);
+      ball_direction.x = 1.0f;
    }
-   if (ball_position.x > 200.0f) {
-      ball_direction.x *= -1.0f;
+   if (ball_position.x > 199.0f) {
+      PlaySound(wall_hit);
+      ball_direction.x = -1.0f;
    }
-   if (ball_position.y < 0.0f) {
-      ball_direction.y *= -1.0f;
+   if (ball_position.y < 1.0f) {
+      PlaySound(wall_hit);
+      ball_direction.y = 1.0f;
    }
 
    if (ball_position.y > PADDLE_Y && ball_position.y < PADDLE_Y + 3.0f && paddle_position < ball_position.x
        && ball_position.x < (paddle_position + PADDLE_WIDTH)) {
       ball_direction.y *= -1.0f;
       ball_direction.x = (ball_position.x - paddle_position - (PADDLE_WIDTH / 2.0f)) / (PADDLE_WIDTH / 2.25f);
+      PlaySound(wall_hit);
    }
 
    if (ball_position.y > 150.0f) {
-      CloseWindow();
+      previous_paddle_position = 87.5f;
+      paddle_position = 87.5f;
+      previous_ball_position = (Vector2) { 87.5f, 130.0f };
+      ball_position = (Vector2) { 87.5f, 130.0f };
+      ball_direction = (Vector2) { 1.0f, -1.0f };
+      current_round = 1;
+      regenerate_bricks_next_tick = true;
+      ticks_per_second = 80.0f;
+      paddle_speed = 1.5f;
+      game = false;
+      srand(2);
    }
 
    previous_ball_position.x = ball_position.x;
@@ -105,25 +128,36 @@ void tick() {
 }
 
 int main(int argc, char *argv[]) {
-   bool game = true;
    int screen_width = 800;
    int screen_height = 600;
    float scale = (float) screen_width / 100.0f;
    
    int target_height = screen_height;
    const float ASPECT_RATIO = (float) screen_width / (float) screen_height;
-   const Color BACKGROUND_COLOR = ColorFromHSV(0.0f, 0.0f, 0.025f);
+   const Color BACKGROUND_COLOR_BOTTOM = ColorFromHSV(286.0f, 1.0f, 0.5f);
+   const Color BACKGROUND_COLOR_TOP = ColorFromHSV(273.0f, 1.0f, 0.3f);
 
    srand(2);
    InitWindow(800, 700, "Power Breakout");
    SetWindowState(FLAG_WINDOW_RESIZABLE);
    SetTargetFPS(120);
+   InitAudioDevice();
 
-   load_brick_textures();
+   load_brick_assets();
    Image paddle_img = LoadImage("assets/paddle.qoi");
    Texture2D paddle = LoadTextureFromImage(paddle_img);
    UnloadImage(paddle_img);
-            
+
+   Image title_img = LoadImage("assets/title.qoi");
+   Texture2D title_tex = LoadTextureFromImage(title_img);
+   UnloadImage(title_img);
+
+   Image start_img = LoadImage("assets/z-start.qoi");
+   Texture2D start_tex = LoadTextureFromImage(start_img);
+   UnloadImage(start_img);
+
+   wall_hit = LoadSound("assets/audio/hit_wall.wav");
+
    float time_since_last_tick = 0.0;
    while (!WindowShouldClose()) {
       screen_width = GetScreenWidth();
@@ -137,18 +171,18 @@ int main(int argc, char *argv[]) {
 
       scale = (float) screen_width / 200.0f;
 
-      time_since_last_tick += GetFrameTime();
-
-      while (time_since_last_tick >= (1.0f / ticks_per_second) && game) {
-         tick();
-         time_since_last_tick = 0.0f;
-      }
-
       BeginDrawing();
          ClearBackground(BLACK);
-         DrawRectangle(0, 0, screen_width, screen_height, BACKGROUND_COLOR);
+         DrawRectangleGradientV(0, 0, screen_width, screen_height, BACKGROUND_COLOR_BOTTOM, BACKGROUND_COLOR_TOP);
          
          if (game) {
+            time_since_last_tick += GetFrameTime();
+
+            while (time_since_last_tick >= (1.0f / ticks_per_second) && game) {
+               tick();
+               time_since_last_tick -= (1.0f / ticks_per_second);
+            }
+
             int dead = 0;
             for (int i = 0; i < 32; i++) {
                if (!bricks[i].dead) {
@@ -178,10 +212,18 @@ int main(int argc, char *argv[]) {
                      Lerp(previous_paddle_position, paddle_position, frame_time)
                         * scale, PADDLE_Y * scale },
                   0.0f, scale, WHITE);
+         } else {
+            DrawTextureEx(title_tex, (Vector2) { 9.0f * scale, 10.0f * scale }, 0.0f, scale * 2.5, WHITE);
+            DrawTextureEx(start_tex, (Vector2) { 29.0f * scale, 100.0f * scale }, 0.0f, scale * 2, WHITE);
+
+            if (IsKeyDown(KEY_ENTER) || IsKeyDown(KEY_Z)) {
+               game = true;
+            }
          }
       EndDrawing();
    }
 
+   CloseAudioDevice();
    CloseWindow();
    return 0;
 }
