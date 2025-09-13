@@ -5,6 +5,8 @@ add_executable(powerbreakout src/main.c src/brick.c)
 set_property(TARGET powerbreakout PROPERTY C_STANDARD 17)
 set_property(TARGET powerbreakout PROPERTY C_STANDARD_REQUIRED ON)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 include_directories("src")
 
 if(NOT CMAKE_BUILD_TYPE)
