@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <time.h>
 #include <math.h>
 #include "raylib.h"
 #include "raymath.h"
@@ -16,8 +17,6 @@
 
 #define PADDLE_Y 140.0f
 #define PADDLE_WIDTH 21.0f
-#define BRICK_WIDTH 22.5f
-#define BRICK_HEIGHT 13.5f
    
 static Sound wall_hit;
 
@@ -52,11 +51,11 @@ void regenerate_bricks(int SPECIAL_CHANCE) {
 
 void tick() {
    if (regenerate_bricks_next_tick && ball_position.y > 100.0f) {
-      regenerate_bricks(((int) pow(current_round, 2)) / 4);
+      regenerate_bricks(((int) pow(current_round + 5, 2)) / 4);
       current_round++;
       regenerate_bricks_next_tick = false;
    }
-
+   
    /* Movement, with room for linear interpolation */
    previous_paddle_position = paddle_position;
    if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) {
@@ -70,7 +69,7 @@ void tick() {
       if (bricks[i].dead) { continue; }
 
       if (BALL_COLLIDING_WITH_BRICK(bricks[i])) {
-         break_brick(&(bricks[i]));
+         break_brick(&(bricks[i]), bricks, false);
          ball_position.y -= ball_direction.y;
          if (!BALL_COLLIDING_WITH_BRICK(bricks[i])) {
             ball_direction.y *= -1.0f;
@@ -118,7 +117,7 @@ void tick() {
       ticks_per_second = 80.0f;
       paddle_speed = 1.5f;
       game = false;
-      srand(2);
+      srand(time(NULL));
    }
 
    previous_ball_position.x = ball_position.x;
@@ -128,6 +127,8 @@ void tick() {
 }
 
 int main(int argc, char *argv[]) {
+   srand(time(NULL));
+   
    int screen_width = 800;
    int screen_height = 600;
    float scale = (float) screen_width / 100.0f;
@@ -137,7 +138,6 @@ int main(int argc, char *argv[]) {
    const Color BACKGROUND_COLOR_BOTTOM = ColorFromHSV(286.0f, 1.0f, 0.5f);
    const Color BACKGROUND_COLOR_TOP = ColorFromHSV(273.0f, 1.0f, 0.3f);
 
-   srand(2);
    InitWindow(800, 700, "Power Breakout");
    SetWindowState(FLAG_WINDOW_RESIZABLE);
    SetTargetFPS(120);
